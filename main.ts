@@ -11,7 +11,7 @@
 // Local check (mirrors the grader):
 //   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const BOT_DIR = process.env.MAKEFUN_BOT_DIR ?? '/bot';
@@ -22,5 +22,17 @@ try {
   copyFileSync(join(BOT_DIR, 'POSTS.json'), join(OUTPUT_DIR, 'POSTS.json'));
 } catch (err) {
   console.error(`POSTS.json could not be copied from ${BOT_DIR}: ${(err as Error).message}`);
+  process.exit(1);
+}
+
+// Validate the copy: POSTS.json must be parseable JSON naming a list of
+// post addresses, so a broken hand-in fails here instead of at grading.
+try {
+  const parsed = JSON.parse(readFileSync(join(OUTPUT_DIR, 'POSTS.json'), 'utf8')) as unknown;
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as { posts?: unknown }).posts)) {
+    throw new Error('POSTS.json has no "posts" array');
+  }
+} catch (err) {
+  console.error(`POSTS.json is not valid: ${(err as Error).message}`);
   process.exit(1);
 }
